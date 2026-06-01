@@ -1,4 +1,4 @@
-"""G1020 dataset loader."""
+"""G1020 dataset loader (lazy-loading)."""
 
 from __future__ import annotations
 
@@ -31,44 +31,55 @@ class G1020Dataset(BaseFundusDataset):
         disc_dir = self.root / "masks" / "disc"
         cup_dir = self.root / "masks" / "cup"
         labels = self._load_labels_csv(self.root / "labels.csv")
-
         if not img_dir.exists():
             return
 
-        for img_path in sorted(img_dir.glob("*.jpg")) + sorted(img_dir.glob("*.png")):
+        for img_path in self._iter_images(img_dir):
             stem = img_path.stem
             meta = labels.get(stem, {})
-            disc_path = disc_dir / f"{stem}.png" if disc_dir.exists() else None
-            cup_path = cup_dir / f"{stem}.png" if cup_dir.exists() else None
-            if disc_path and not disc_path.exists():
-                disc_path = next(disc_dir.glob(f"{stem}*"), None) if disc_dir.exists() else None
-            if cup_path and not cup_path.exists():
-                cup_path = next(cup_dir.glob(f"{stem}*"), None) if cup_dir.exists() else None
-
-            image = cv2.cvtColor(cv2.imread(str(img_path)), cv2.COLOR_BGR2RGB)
-            mask = None
-            if disc_path and cup_path and disc_path.exists() and cup_path.exists():
-                disc = cv2.imread(str(disc_path), cv2.IMREAD_GRAYSCALE)
-                cup = cv2.imread(str(cup_path), cv2.IMREAD_GRAYSCALE)
-                mask = self.encode_multiclass_mask(disc, cup)
-
+            disc_path = self._match(disc_dir, stem)
+            cup_path = self._match(cup_dir, stem)
             glaucoma = meta.get("glaucoma")
-            if glaucoma is not None:
-                glaucoma = int(glaucoma)
-
             self.samples.append(
                 FundusSample(
                     image_id=stem,
                     image_path=img_path,
-                    image=image,
-                    mask=mask,
+                    mask_path=disc_path,
                     laterality=meta.get("laterality"),
-                    glaucoma_label=glaucoma,
+                    glaucoma_label=int(glaucoma) if glaucoma not in (None, "") else None,
                     cdr_vertical_gt=meta.get("cdr_vertical"),
                     source_dataset=self.dataset_name,
                     split=self.split,
+                    extra={"cup_path": str(cup_path) if cup_path else None},
                 )
             )
+
+    def load_mask(self, sample: FundusSample) -> np.ndarray | None:
+        cup_path = sample.extra.get("cup_path")
+        if sample.mask_path is None or cup_path is None:
+            return None
+        disc = cv2.imread(str(sample.mask_path), cv2.IMREAD_GRAYSCALE)
+        cup = cv2.imread(str(cup_path), cv2.IMREAD_GRAYSCALE)
+        if disc is None or cup is None:
+            return None
+        return self.encode_multiclass_mask(disc, cup)
+
+    def _iter_images(self, img_dir: Path):
+        files: list[Path] = []
+        for ext in (".jpg", ".jpeg", ".png", ".bmp"):
+            files.extend(img_dir.rglob(f"*{ext}"))
+        files = [f for f in files if not self.is_hidden_or_resource(f)]
+        return sorted(files, key=lambda p: p.stem)
+
+    def _match(self, mask_dir: Path, stem: str) -> Path | None:
+        if not mask_dir.exists():
+            return None
+        for ext in (".png", ".bmp", ".jpg"):
+            p = mask_dir / f"{stem}{ext}"
+            if p.exists():
+                return p
+        matches = [m for m in mask_dir.glob(f"{stem}*") if not self.is_hidden_or_resource(m)]
+        return matches[0] if matches else None
 
     @staticmethod
     def _load_labels_csv(path: Path) -> dict[str, dict]:

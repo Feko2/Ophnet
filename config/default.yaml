@@ -5,7 +5,7 @@ project:
 paths:
   data_root: data
   demo_dir: data/demo
-  refuge_dir: data/external/refuge
+  refuge_dir: data/external/Refuge
   drishti_dir: data/external/drishti_gs
   g1020_dir: data/external/g1020
   checkpoints_dir: checkpoints

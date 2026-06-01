@@ -14,8 +14,11 @@ def postprocess_masks(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Clean disc/cup masks: largest component, morphology, enforce cup subset of disc.
+
+    The label map encodes {0 bg, 1 rim, 2 cup}, so the full optic disc region is
+    the union of the rim and cup classes.
     """
-    disc = (label_map == int(MaskLabels.OPTIC_DISC)).astype(np.uint8)
+    disc = ((label_map == int(MaskLabels.OPTIC_DISC)) | (label_map == int(MaskLabels.OPTIC_CUP))).astype(np.uint8)
     cup = (label_map == int(MaskLabels.OPTIC_CUP)).astype(np.uint8)
 
     disc = _largest_component(disc)
