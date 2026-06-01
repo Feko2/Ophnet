@@ -1,0 +1,64 @@
+project:
+  name: OphNet
+  version: "2.0.0"
+
+paths:
+  data_root: data
+  demo_dir: data/demo
+  refuge_dir: data/external/refuge
+  drishti_dir: data/external/drishti_gs
+  g1020_dir: data/external/g1020
+  checkpoints_dir: checkpoints
+  runs_dir: runs
+
+preprocessing:
+  image_size: 512
+  onh_crop_size: 256
+  normalize_mean: [0.485, 0.456, 0.406]
+  normalize_std: [0.229, 0.224, 0.225]
+
+detection:
+  min_onh_radius: 40
+  max_onh_radius: 120
+  search_scale: 0.35
+
+segmentation:
+  encoder: resnet34
+  encoder_weights: imagenet
+  in_channels: 3
+  classes: 3
+  activation: null
+
+training:
+  batch_size: 8
+  num_workers: 4
+  epochs: 50
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  dice_weight: 0.5
+  bce_weight: 0.5
+  val_split: validation
+  checkpoint_name: od_oc_unet_best.pt
+
+metrics:
+  cdr_min: 0.1
+  cdr_max: 0.95
+  min_disc_area: 500
+  min_cup_area: 50
+
+validation:
+  containment_min: 0.85
+  cup_disc_area_ratio_max: 0.9
+  confidence_weights:
+    image_quality: 0.15
+    onh_detection: 0.20
+    segmentation: 0.25
+    anatomical: 0.40
+
+confidence:
+  acceptable_threshold: 0.7
+  review_threshold: 0.45
+
+inference:
+  checkpoint: checkpoints/od_oc_unet_best.pt
+  device: auto
